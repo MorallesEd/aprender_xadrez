@@ -15,7 +15,58 @@
       padding: 16px;
       margin: 0;
     }
-    h1 { font-size: 1.4rem; margin-bottom: 8px; text-align: center; }
+    h1 { font-size: 1.4rem; margin: 4px 0 10px 0; text-align: center; }
+    .barra-progresso-container {
+      width: 100%;
+      max-width: 420px;
+      margin-bottom: 12px;
+    }
+    .info-progresso {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: #bd93f9;
+      margin-bottom: 4px;
+      font-weight: bold;
+    }
+    .barra-fundo {
+      width: 100%;
+      height: 10px;
+      background: #44475a;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .barra-preenchida {
+      height: 100%;
+      width: 0%;
+      background: #50fa7b;
+      transition: width 0.3s ease;
+    }
+    .seletor-licoes {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      width: 100%;
+      max-width: 420px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .btn-etapa {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #44475a;
+      background: #282a36;
+      color: #f8f8f2;
+      font-size: 0.8rem;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: none;
+    }
+    .btn-etapa.ativa {
+      border-color: #50fa7b;
+      background: #383a59;
+      font-weight: bold;
+    }
     .painel-licao {
       background: #282a36;
       border-radius: 10px;
@@ -32,6 +83,7 @@
       font-weight: bold;
       min-height: 22px;
       color: #f1fa8c;
+      font-size: 0.9rem;
     }
     .tabuleiro {
       display: grid;
@@ -70,7 +122,7 @@
       max-width: 420px;
       width: 100%;
     }
-    button {
+    .btn-acao {
       flex: 1;
       padding: 12px;
       border: none;
@@ -87,6 +139,18 @@
 
   <h1>♟️ Meu Professor de Xadrez</h1>
 
+  <div class="barra-progresso-container">
+    <div class="info-progresso">
+      <span>Seu Progresso</span>
+      <span id="textoProgresso">0 de 8 concluídas</span>
+    </div>
+    <div class="barra-fundo">
+      <div class="barra-preenchida" id="barraPreenchida"></div>
+    </div>
+  </div>
+
+  <div class="seletor-licoes" id="seletorLicoes"></div>
+
   <div class="painel-licao">
     <div class="titulo-licao" id="tituloLicao"></div>
     <div class="instrucao" id="textoInstrucao"></div>
@@ -96,8 +160,8 @@
   <div class="tabuleiro" id="tabuleiro"></div>
 
   <div class="controles">
-    <button class="btn-reiniciar" onclick="carregarLicao(licaoAtual)">🔄 Tentar de novo</button>
-    <button class="btn-proxima" onclick="proximaLicao()">Próxima Lição ➡️</button>
+    <button class="btn-acao btn-reiniciar" onclick="carregarLicao(licaoAtual)">🔄 Reiniciar</button>
+    <button class="btn-acao btn-proxima" onclick="proximaLicao()">Próxima Lição ➡️</button>
   </div>
 
   <script>
@@ -108,22 +172,65 @@
 
     const LICOES = [
       {
-        titulo: "Lição 1: O Salto do Cavalo",
-        instrucao: "O Cavalo anda em formato de 'L' e pode pular outras peças. Capture o Peão preto em e5 com o seu Cavalo.",
-        pecas: { e8: 'k', e5: 'p', d3: 'N', e1: 'K' },
-        jogadaEsperada: { from: "d3", to: "e5" },
-        dicaErro: "Lembre-se: o Cavalo anda 2 casas em uma direção e 1 para o lado. Toque no Cavalo branco."
+        curto: "1. Peão",
+        titulo: "Lição 1: O Movimento e Captura do Peão",
+        instrucao: "O Peão anda para frente, mas captura na diagonal! Capture o Cavalo preto em d5 usando o seu Peão.",
+        pecas: { e8: 'k', d5: 'n', e4: 'P', e1: 'K' },
+        jogadaEsperada: { from: "e4", to: "d5" },
+        dicaErro: "O Peão não captura para frente. Toque no Peão branco em e4 e ataque na diagonal em d5."
       },
       {
-        titulo: "Lição 2: A Diagonal do Bispo",
-        instrucao: "O Bispo anda apenas pelas diagonais da mesma cor. Capture a Torre preta desprotegida em g6.",
+        curto: "2. Torre",
+        titulo: "Lição 2: A Força da Torre",
+        instrucao: "A Torre anda em linhas retas (horizontal e vertical). Capture o Bispo preto em a7.",
+        pecas: { e8: 'k', a7: 'b', a2: 'R', e1: 'K' },
+        jogadaEsperada: { from: "a2", to: "a7" },
+        dicaErro: "Suba com a Torre em linha reta pela coluna 'a' até capturar o Bispo."
+      },
+      {
+        curto: "3. Cavalo",
+        titulo: "Lição 3: O Salto do Cavalo",
+        instrucao: "O Cavalo anda em formato de 'L' e é a única peça que pula outras. Capture o Peão preto em e5.",
+        pecas: { e8: 'k', e5: 'p', d4: 'P', d3: 'N', e1: 'K' },
+        jogadaEsperada: { from: "d3", to: "e5" },
+        dicaErro: "Mesmo com um Peão na frente, o Cavalo pula em 'L' (2 casas para cima, 1 para a direita)."
+      },
+      {
+        curto: "4. Bispo",
+        titulo: "Lição 4: A Diagonal do Bispo",
+        instrucao: "O Bispo desliza pelas diagonais da mesma cor. Capture a Torre preta desprotegida em g6.",
         pecas: { e8: 'k', g6: 'r', d3: 'B', e1: 'K' },
         jogadaEsperada: { from: "d3", to: "g6" },
-        dicaErro: "Procure a linha diagonal que liga o seu Bispo branco até a Torre preta."
+        dicaErro: "Siga a diagonal clara que sai do Bispo em d3 até a Torre em g6."
       },
       {
-        titulo: "Lição 3: Xeque-Mate em 1 Lance!",
-        instrucao: "A Dama (Rainha) é a peça mais poderosa. Dê xeque-mate no Rei preto atacando a casa f7 com proteção do Bispo!",
+        curto: "5. Dama",
+        titulo: "Lição 5: O Poder da Dama",
+        instrucao: "A Dama combina os movimentos da Torre e do Bispo. Capture o Cavalo preto em h6.",
+        pecas: { e8: 'k', h6: 'n', d2: 'Q', e1: 'K' },
+        jogadaEsperada: { from: "d2", to: "h6" },
+        dicaErro: "Use o movimento diagonal da Dama de d2 direto até h6."
+      },
+      {
+        curto: "6. Rei",
+        titulo: "Lição 6: O Rei e a Captura Segura",
+        instrucao: "O Rei anda 1 casa em qualquer direção, mas nunca pode entrar em perigo. Capture o Peão desprotegido em e4.",
+        pecas: { e8: 'k', e4: 'p', d3: 'K' },
+        jogadaEsperada: { from: "d3", to: "e4" },
+        dicaErro: "Mova o Rei branco 1 casa na diagonal para capturar o Peão em e4."
+      },
+      {
+        curto: "7. Promoção",
+        titulo: "Lição 7: Promoção do Peão",
+        instrucao: "Quando um Peão chega ao outro lado do tabuleiro, ele vira uma Dama! Avance o Peão até c8.",
+        pecas: { g8: 'k', c7: 'P', e1: 'K' },
+        jogadaEsperada: { from: "c7", to: "c8" },
+        dicaErro: "Empurre o Peão branco de c7 para a última fileira (c8) para promovê-lo."
+      },
+      {
+        curto: "8. Mate!",
+        titulo: "Lição 8: Xeque-Mate do Pastor",
+        instrucao: "Dê xeque-mate no Rei preto atacando a casa f7 com a Dama, protegida pelo Bispo em c4!",
         pecas: {
           a8: 'r', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r',
           a7: 'p', b7: 'p', c7: 'p', d7: 'p', f7: 'p', g7: 'p', h7: 'p',
@@ -132,7 +239,7 @@
           a1: 'R', b1: 'N', c1: 'B', e1: 'K', g1: 'N', h1: 'R'
         },
         jogadaEsperada: { from: "h5", to: "f7" },
-        dicaErro: "Mova a Dama branca até a casa f7 (ao lado do Rei preto). O Bispo em c4 vai protegê-la!"
+        dicaErro: "Mova a Dama branca até f7 (ao lado do Rei preto). Ele não poderá capturá-la por causa do Bispo!"
       }
     ];
 
@@ -140,11 +247,30 @@
     let licaoAtual = 0;
     let casaSelecionada = null;
     let licaoConcluida = false;
+    let concluidas = JSON.parse(localStorage.getItem("xadrez_progresso") || "[]");
 
     const elTabuleiro = document.getElementById("tabuleiro");
     const elTitulo = document.getElementById("tituloLicao");
     const elInstrucao = document.getElementById("textoInstrucao");
     const elFeedback = document.getElementById("feedback");
+    const elSeletor = document.getElementById("seletorLicoes");
+
+    function atualizarProgressoUI() {
+      const total = LICOES.length;
+      const qtd = concluidas.length;
+      document.getElementById("textoProgresso").textContent = `${qtd} de ${total} concluídas`;
+      document.getElementById("barraPreenchida").style.width = `${(qtd / total) * 100}%`;
+
+      elSeletor.innerHTML = "";
+      LICOES.forEach((licao, idx) => {
+        const btn = document.createElement("button");
+        btn.className = `btn-etapa ${idx === licaoAtual ? "ativa" : ""}`;
+        const marca = concluidas.includes(idx) ? "✅ " : "";
+        btn.textContent = marca + licao.curto;
+        btn.onclick = () => carregarLicao(idx);
+        elSeletor.appendChild(btn);
+      });
+    }
 
     function carregarLicao(indice) {
       licaoAtual = indice;
@@ -156,6 +282,7 @@
       elTitulo.textContent = licao.titulo;
       elInstrucao.textContent = licao.instrucao;
       elFeedback.textContent = "";
+      atualizarProgressoUI();
       desenharTabuleiro();
     }
 
@@ -172,125 +299,3 @@
       return String.fromCharCode(97 + col) + (8 - lin);
     }
 
-    function ehBranca(peca) {
-      return peca && peca === peca.toUpperCase();
-    }
-
-    function obterDestinosValidos(origem) {
-      const peca = estadoTabuleiro[origem];
-      if (!peca || !ehBranca(peca)) return [];
-      const { lin, col } = casaParaCoord(origem);
-      const destinos = [];
-      const tipo = peca.toUpperCase();
-
-      const adicionarSeValido = (l, c) => {
-        const destino = coordParaCasa(l, c);
-        if (!destino) return false;
-        const alvo = estadoTabuleiro[destino];
-        if (!alvo) {
-          destinos.push(destino);
-          return true;
-        }
-        if (!ehBranca(alvo)) destinos.push(destino);
-        return false;
-      };
-
-      const deslizar = (direcoes) => {
-        for (const [dl, dc] of direcoes) {
-          for (let i = 1; i < 8; i++) {
-            if (!adicionarSeValido(lin + dl * i, col + dc * i)) break;
-          }
-        }
-      };
-
-      if (tipo === 'N') {
-        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dl, dc]) => adicionarSeValido(lin + dl, col + dc));
-      } else if (tipo === 'B') {
-        deslizar([[-1,-1],[-1,1],[1,-1],[1,1]]);
-      } else if (tipo === 'R') {
-        deslizar([[-1,0],[1,0],[0,-1],[0,1]]);
-      } else if (tipo === 'Q') {
-        deslizar([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
-      } else if (tipo === 'K') {
-        [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(([dl, dc]) => adicionarSeValido(lin + dl, col + dc));
-      } else if (tipo === 'P') {
-        const frente1 = coordParaCasa(lin - 1, col);
-        if (frente1 && !estadoTabuleiro[frente1]) {
-          destinos.push(frente1);
-          const frente2 = coordParaCasa(lin - 2, col);
-          if (lin === 6 && frente2 && !estadoTabuleiro[frente2]) destinos.push(frente2);
-        }
-        [-1, 1].forEach(dc => {
-          const diag = coordParaCasa(lin - 1, col + dc);
-          if (diag && estadoTabuleiro[diag] && !ehBranca(estadoTabuleiro[diag])) destinos.push(diag);
-        });
-      }
-
-      return destinos;
-    }
-
-    function desenharTabuleiro() {
-      elTabuleiro.innerHTML = "";
-      const destinosValidos = casaSelecionada ? obterDestinosValidos(casaSelecionada) : [];
-
-      for (let linha = 0; linha < 8; linha++) {
-        for (let col = 0; col < 8; col++) {
-          const nomeCasa = coordParaCasa(linha, col);
-          const peca = estadoTabuleiro[nomeCasa];
-          const divCasa = document.createElement("div");
-
-          const ehClara = (linha + col) % 2 === 0;
-          divCasa.className = `casa ${ehClara ? "clara" : "escura"}`;
-
-          if (casaSelecionada === nomeCasa) divCasa.classList.add("selecionada");
-          if (destinosValidos.includes(nomeCasa)) divCasa.classList.add("destino-valido");
-          if (peca) divCasa.textContent = PECAS_UNICODE[peca];
-
-          divCasa.onclick = () => clicarCasa(nomeCasa);
-          elTabuleiro.appendChild(divCasa);
-        }
-      }
-    }
-
-    function clicarCasa(casa) {
-      if (licaoConcluida) return;
-
-      if (casaSelecionada) {
-        const validos = obterDestinosValidos(casaSelecionada);
-        if (validos.includes(casa)) {
-          const origem = casaSelecionada;
-          estadoTabuleiro[casa] = estadoTabuleiro[origem];
-          delete estadoTabuleiro[origem];
-          casaSelecionada = null;
-          desenharTabuleiro();
-          verificarObjetivo(origem, casa);
-          return;
-        }
-      }
-
-      if (ehBranca(estadoTabuleiro[casa])) {
-        casaSelecionada = casa;
-        elFeedback.textContent = "";
-      } else {
-        casaSelecionada = null;
-      }
-      desenharTabuleiro();
-    }
-
-    function verificarObjetivo(origem, destino) {
-      const esperada = LICOES[licaoAtual].jogadaEsperada;
-      if (origem === esperada.from && destino === esperada.to) {
-        licaoConcluida = true;
-        elFeedback.style.color = "#50fa7b";
-        elFeedback.textContent = "✅ Excelente! Você completou o desafio!";
-      } else {
-        elFeedback.style.color = "#ff5555";
-        elFeedback.textContent = "❌ Não foi essa jogada. " + LICOES[licaoAtual].dicaErro;
-        setTimeout(() => carregarLicao(licaoAtual), 1400);
-      }
-    }
-
-    carregarLicao(0);
-  </script>
-</body>
-</html>

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Professor de Xadrez Interativo</title>
+  <!-- Biblioteca oficial de regras do xadrez -->
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      background-color: #1e1e2e;
+      color: #f8f8f2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      margin: 0;
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; text-align: center; }
+    .painel-licao {
+      background: #282a36;
+      border-radius: 10px;
+      padding: 14px;
+      max-width: 420px;
+      width: 100%;
+      margin-bottom: 14px;
+      border-left: 5px solid #50fa7b;
+    }
+    .titulo-licao { font-weight: bold; color: #50fa7b; margin-bottom: 4px; }
+    .instrucao { font-size: 0.95rem; line-height: 1.4; }
+    .feedback {
+      margin-top: 10px;
+      font-weight: bold;
+      min-height: 22px;
+      color: #f1fa8c;
+    }
+    .tabuleiro {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: 100%;
+      max-width: 420px;
+      aspect-ratio: 1 / 1;
+      border: 4px solid #44475a;
+      border-radius: 6px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .casa {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(26px, 8vw, 42px);
+      cursor: pointer;
+      position: relative;
+    }
+    .clara { background-color: #eeeed2; color: #000; }
+    .escura { background-color: #769656; color: #000; }
+    .selecionada { background-color: #f6f669 !important; }
+    .destino-valido::after {
+      content: "";
+      width: 28%;
+      height: 28%;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 50%;
+      position: absolute;
+    }
+    .controles {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+      max-width: 420px;
+      width: 100%;
+    }
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    .btn-reiniciar { background: #6272a4; color: white; }
+    .btn-proxima { background: #50fa7b; color: #1e1e2e; }
+  </style>
+</head>
+<body>
+
+  <h1>♟️ Meu Professor de Xadrez</h1>
+
+  <div class="painel-licao">
+    <div class="titulo-licao" id="tituloLicao">Carregando...</div>
+    <div class="instrucao" id="textoInstrucao"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <div class="tabuleiro" id="tabuleiro"></div>
+
+  <div class="controles">
+    <button class="btn-reiniciar" onclick="carregarLicao(licaoAtual)">🔄 Tentar de novo</button>
+    <button class="btn-proxima" onclick="proximaLicao()">Próxima Lição ➡️</button>
+  </div>
+
+  <script>
+    // Símbolos visuais das peças
+    const PECAS_UNICODE = {
+      p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚',
+      P: '♙', R: '♖', N: '♘', B: '♗', Q: '♕', K: '♔'
+    };
+
+    // Banco de lições (FEN = posição inicial do tabuleiro)
+    const LICOES = [
+      {
+        titulo: "Lição 1: O Salto do Cavalo",
+        instrucao: "O Cavalo anda em formato de 'L' e pode pular outras peças. Capture o Peão preto em e5 com o seu Cavalo.",
+        fen: "4k3/8/8/4p3/8/3N4/8/4K3 w - - 0 1",
+        jogadaEsperada: { from: "d3", to: "e5" },
+        dicaErro: "Lembre-se: o Cavalo anda 2 casas em uma direção e 1 para o lado. Toque no Cavalo branco."
+      },
+      {
+        titulo: "Lição 2: A Diagonal do Bispo",
+        instrucao: "O Bispo anda apenas pelas diagonais da mesma cor. Capture a Torre preta desprotegida em g6.",
+        fen: "4k3/8/6r1/8/8/3B4/8/4K3 w - - 0 1",
+        jogadaEsperada: { from: "d3", to: "g6" },
+        dicaErro: "Procure a linha diagonal que liga o seu Bispo branco até a Torre preta."
+      },
+      {
+        titulo: "Lição 3: Xeque-Mate em 1 Lance!",
+        instrucao: "A Dama (Rainha) é a peça mais poderosa. Dê xeque-mate no Rei preto atacando a casa f7 com proteção do Bispo!",
+        fen: "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+        jogadaEsperada: { from: "h5", to: "f7" },
+        dicaErro: "Mova a Dama branca até a casa f7 (ao lado do Rei preto). O Bispo em c4 vai protegê-la!"
+      }
+    ];
+
+    let jogo = new Chess();
+    let licaoAtual = 0;
+    let casaSelecionada = null;
+    let licaoConcluida = false;
+
+    const elTabuleiro = document.getElementById("tabuleiro");
+    const elTitulo = document.getElementById("tituloLicao");
+    const elInstrucao = document.getElementById("textoInstrucao");
+    const elFeedback = document.getElementById("feedback");
+
+    function carregarLicao(indice) {
+      licaoAtual = indice;
+      licaoConcluida = false;
+      casaSelecionada = null;
+      const licao = LICOES[licaoAtual];
+      jogo.load(licao.fen);
+
+      elTitulo.textContent = licao.titulo;
+      elInstrucao.textContent = licao.instrucao;
+      elFeedback.textContent = "";
+      desenharTabuleiro();
+    }
+
+    function proximaLicao() {
+      const proxima = (licaoAtual + 1) % LICOES.length;
+      carregarLicao(proxima);
+    }
+
+    function desenharTabuleiro() {
+      elTabuleiro.innerHTML = "";
+      const board = jogo.board();
+      const colunas = ["a", "b", "c", "d", "e", "f", "g", "h"];
+      const destinosValidos = casaSelecionada
+        ? jogo.moves({ square: casaSelecionada, verbose: true }).map(m => m.to)
+        : [];
+
+      for (let linha = 0; linha < 8; linha++) {
+        for (let col = 0; col < 8; col++) {
+          const nomeCasa = colunas[col] + (8 - linha);
+          const peca = board[linha][col];
+          const divCasa = document.createElement("div");
+
+          const ehClara = (linha + col) % 2 === 0;
+          divCasa.className = `casa ${ehClara ? "clara" : "escura"}`;
+
+          if (casaSelecionada === nomeCasa) divCasa.classList.add("selecionada");
+          if (destinosValidos.includes(nomeCasa)) divCasa.classList.add("destino-valido");
+
+          if (peca) {
+            const chave = peca.color === "w" ? peca.type.toUpperCase() : peca.type;
+            divCasa.textContent = PECAS_UNICODE[chave];
+          }
+
+          divCasa.onclick = () => clicarCasa(nomeCasa);
+          elTabuleiro.appendChild(divCasa);
+        }
+      }
+    }
+
+    function clicarCasa(casa) {
+      if (licaoConcluida) return;
+
+      // Se já havia uma peça selecionada, tenta mover para a casa clicada
+      if (casaSelecionada) {
+        const movimento = jogo.move({
+          from: casaSelecionada,
+          to: casa,
+          promotion: "q"
+        });
+
+        if (movimento) {
+          casaSelecionada = null;
+          desenharTabuleiro();
+          verificarObjetivo(movimento);
+          return;
+        }
+      }
+
+      // Seleciona uma nova peça branca
+      const peca = jogo.get(casa);
+      if (peca && peca.color === "w") {
+        casaSelecionada = casa;
+        elFeedback.textContent = "";
+      } else {
+        casaSelecionada = null;
+      }
+      desenharTabuleiro();
+    }
+
+    function verificarObjetivo(movimento) {
+      const esperada = LICOES[licaoAtual].jogadaEsperada;
+      if (movimento.from === esperada.from && movimento.to === esperada.to) {
+        licaoConcluida = true;
+        elFeedback.style.color = "#50fa7b";
+        elFeedback.textContent = "✅ Excelente! Você completou o desafio!";
+      } else {
+        elFeedback.style.color = "#ff5555";
+        elFeedback.textContent = "❌ Não foi essa jogada. " + LICOES[licaoAtual].dicaErro;
+        setTimeout(() => {
+          jogo.undo();
+          desenharTabuleiro();
+        }, 1200);
+      }
+    }
+
+    // Inicia na primeira lição
+    carregarLicao(0);
+  </script>
+</body>
+</html>

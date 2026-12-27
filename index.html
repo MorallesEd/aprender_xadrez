@@ -4,8 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Professor de Xadrez Interativo</title>
-  <!-- Biblioteca oficial de regras do xadrez -->
-<script src="https://cloudflare.com"></script>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body {
@@ -90,7 +88,7 @@
   <h1>♟️ Meu Professor de Xadrez</h1>
 
   <div class="painel-licao">
-    <div class="titulo-licao" id="tituloLicao">Carregando...</div>
+    <div class="titulo-licao" id="tituloLicao"></div>
     <div class="instrucao" id="textoInstrucao"></div>
     <div class="feedback" id="feedback"></div>
   </div>
@@ -103,38 +101,42 @@
   </div>
 
   <script>
-    // Símbolos visuais das peças
     const PECAS_UNICODE = {
       p: '♟', r: '♜', n: '♞', b: '♝', q: '♛', k: '♚',
       P: '♙', R: '♖', N: '♘', B: '♗', Q: '♕', K: '♔'
     };
 
-    // Banco de lições (FEN = posição inicial do tabuleiro)
     const LICOES = [
       {
         titulo: "Lição 1: O Salto do Cavalo",
         instrucao: "O Cavalo anda em formato de 'L' e pode pular outras peças. Capture o Peão preto em e5 com o seu Cavalo.",
-        fen: "4k3/8/8/4p3/8/3N4/8/4K3 w - - 0 1",
+        pecas: { e8: 'k', e5: 'p', d3: 'N', e1: 'K' },
         jogadaEsperada: { from: "d3", to: "e5" },
         dicaErro: "Lembre-se: o Cavalo anda 2 casas em uma direção e 1 para o lado. Toque no Cavalo branco."
       },
       {
         titulo: "Lição 2: A Diagonal do Bispo",
         instrucao: "O Bispo anda apenas pelas diagonais da mesma cor. Capture a Torre preta desprotegida em g6.",
-        fen: "4k3/8/6r1/8/8/3B4/8/4K3 w - - 0 1",
+        pecas: { e8: 'k', g6: 'r', d3: 'B', e1: 'K' },
         jogadaEsperada: { from: "d3", to: "g6" },
         dicaErro: "Procure a linha diagonal que liga o seu Bispo branco até a Torre preta."
       },
       {
         titulo: "Lição 3: Xeque-Mate em 1 Lance!",
         instrucao: "A Dama (Rainha) é a peça mais poderosa. Dê xeque-mate no Rei preto atacando a casa f7 com proteção do Bispo!",
-        fen: "r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1",
+        pecas: {
+          a8: 'r', c8: 'b', d8: 'q', e8: 'k', f8: 'b', g8: 'n', h8: 'r',
+          a7: 'p', b7: 'p', c7: 'p', d7: 'p', f7: 'p', g7: 'p', h7: 'p',
+          c6: 'n', e5: 'p', h5: 'Q', c4: 'B', e4: 'P',
+          a2: 'P', b2: 'P', c2: 'P', d2: 'P', f2: 'P', g2: 'P', h2: 'P',
+          a1: 'R', b1: 'N', c1: 'B', e1: 'K', g1: 'N', h1: 'R'
+        },
         jogadaEsperada: { from: "h5", to: "f7" },
         dicaErro: "Mova a Dama branca até a casa f7 (ao lado do Rei preto). O Bispo em c4 vai protegê-la!"
       }
     ];
 
-    let jogo = new Chess();
+    let estadoTabuleiro = {};
     let licaoAtual = 0;
     let casaSelecionada = null;
     let licaoConcluida = false;
@@ -149,7 +151,7 @@
       licaoConcluida = false;
       casaSelecionada = null;
       const licao = LICOES[licaoAtual];
-      jogo.load(licao.fen);
+      estadoTabuleiro = { ...licao.pecas };
 
       elTitulo.textContent = licao.titulo;
       elInstrucao.textContent = licao.instrucao;
@@ -158,22 +160,83 @@
     }
 
     function proximaLicao() {
-      const proxima = (licaoAtual + 1) % LICOES.length;
-      carregarLicao(proxima);
+      carregarLicao((licaoAtual + 1) % LICOES.length);
+    }
+
+    function casaParaCoord(casa) {
+      return { col: casa.charCodeAt(0) - 97, lin: 8 - parseInt(casa[1]) };
+    }
+
+    function coordParaCasa(lin, col) {
+      if (lin < 0 || lin > 7 || col < 0 || col > 7) return null;
+      return String.fromCharCode(97 + col) + (8 - lin);
+    }
+
+    function ehBranca(peca) {
+      return peca && peca === peca.toUpperCase();
+    }
+
+    function obterDestinosValidos(origem) {
+      const peca = estadoTabuleiro[origem];
+      if (!peca || !ehBranca(peca)) return [];
+      const { lin, col } = casaParaCoord(origem);
+      const destinos = [];
+      const tipo = peca.toUpperCase();
+
+      const adicionarSeValido = (l, c) => {
+        const destino = coordParaCasa(l, c);
+        if (!destino) return false;
+        const alvo = estadoTabuleiro[destino];
+        if (!alvo) {
+          destinos.push(destino);
+          return true;
+        }
+        if (!ehBranca(alvo)) destinos.push(destino);
+        return false;
+      };
+
+      const deslizar = (direcoes) => {
+        for (const [dl, dc] of direcoes) {
+          for (let i = 1; i < 8; i++) {
+            if (!adicionarSeValido(lin + dl * i, col + dc * i)) break;
+          }
+        }
+      };
+
+      if (tipo === 'N') {
+        [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]].forEach(([dl, dc]) => adicionarSeValido(lin + dl, col + dc));
+      } else if (tipo === 'B') {
+        deslizar([[-1,-1],[-1,1],[1,-1],[1,1]]);
+      } else if (tipo === 'R') {
+        deslizar([[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (tipo === 'Q') {
+        deslizar([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]]);
+      } else if (tipo === 'K') {
+        [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]].forEach(([dl, dc]) => adicionarSeValido(lin + dl, col + dc));
+      } else if (tipo === 'P') {
+        const frente1 = coordParaCasa(lin - 1, col);
+        if (frente1 && !estadoTabuleiro[frente1]) {
+          destinos.push(frente1);
+          const frente2 = coordParaCasa(lin - 2, col);
+          if (lin === 6 && frente2 && !estadoTabuleiro[frente2]) destinos.push(frente2);
+        }
+        [-1, 1].forEach(dc => {
+          const diag = coordParaCasa(lin - 1, col + dc);
+          if (diag && estadoTabuleiro[diag] && !ehBranca(estadoTabuleiro[diag])) destinos.push(diag);
+        });
+      }
+
+      return destinos;
     }
 
     function desenharTabuleiro() {
       elTabuleiro.innerHTML = "";
-      const board = jogo.board();
-      const colunas = ["a", "b", "c", "d", "e", "f", "g", "h"];
-      const destinosValidos = casaSelecionada
-        ? jogo.moves({ square: casaSelecionada, verbose: true }).map(m => m.to)
-        : [];
+      const destinosValidos = casaSelecionada ? obterDestinosValidos(casaSelecionada) : [];
 
       for (let linha = 0; linha < 8; linha++) {
         for (let col = 0; col < 8; col++) {
-          const nomeCasa = colunas[col] + (8 - linha);
-          const peca = board[linha][col];
+          const nomeCasa = coordParaCasa(linha, col);
+          const peca = estadoTabuleiro[nomeCasa];
           const divCasa = document.createElement("div");
 
           const ehClara = (linha + col) % 2 === 0;
@@ -181,11 +244,7 @@
 
           if (casaSelecionada === nomeCasa) divCasa.classList.add("selecionada");
           if (destinosValidos.includes(nomeCasa)) divCasa.classList.add("destino-valido");
-
-          if (peca) {
-            const chave = peca.color === "w" ? peca.type.toUpperCase() : peca.type;
-            divCasa.textContent = PECAS_UNICODE[chave];
-          }
+          if (peca) divCasa.textContent = PECAS_UNICODE[peca];
 
           divCasa.onclick = () => clicarCasa(nomeCasa);
           elTabuleiro.appendChild(divCasa);
@@ -196,25 +255,20 @@
     function clicarCasa(casa) {
       if (licaoConcluida) return;
 
-      // Se já havia uma peça selecionada, tenta mover para a casa clicada
       if (casaSelecionada) {
-        const movimento = jogo.move({
-          from: casaSelecionada,
-          to: casa,
-          promotion: "q"
-        });
-
-        if (movimento) {
+        const validos = obterDestinosValidos(casaSelecionada);
+        if (validos.includes(casa)) {
+          const origem = casaSelecionada;
+          estadoTabuleiro[casa] = estadoTabuleiro[origem];
+          delete estadoTabuleiro[origem];
           casaSelecionada = null;
           desenharTabuleiro();
-          verificarObjetivo(movimento);
+          verificarObjetivo(origem, casa);
           return;
         }
       }
 
-      // Seleciona uma nova peça branca
-      const peca = jogo.get(casa);
-      if (peca && peca.color === "w") {
+      if (ehBranca(estadoTabuleiro[casa])) {
         casaSelecionada = casa;
         elFeedback.textContent = "";
       } else {
@@ -223,23 +277,19 @@
       desenharTabuleiro();
     }
 
-    function verificarObjetivo(movimento) {
+    function verificarObjetivo(origem, destino) {
       const esperada = LICOES[licaoAtual].jogadaEsperada;
-      if (movimento.from === esperada.from && movimento.to === esperada.to) {
+      if (origem === esperada.from && destino === esperada.to) {
         licaoConcluida = true;
         elFeedback.style.color = "#50fa7b";
         elFeedback.textContent = "✅ Excelente! Você completou o desafio!";
       } else {
         elFeedback.style.color = "#ff5555";
         elFeedback.textContent = "❌ Não foi essa jogada. " + LICOES[licaoAtual].dicaErro;
-        setTimeout(() => {
-          jogo.undo();
-          desenharTabuleiro();
-        }, 1200);
+        setTimeout(() => carregarLicao(licaoAtual), 1400);
       }
     }
 
-    // Inicia na primeira lição
     carregarLicao(0);
   </script>
 </body>
